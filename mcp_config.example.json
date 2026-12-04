@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "keyence-ljx8000": {
+      "command": "C:\\Users\\Rafael\\anaconda3\\python.exe",
+      "args": [
+        "g:/Meu Drive/Projetos Antigravity/IC/keyence-ljx8000-mcp/mcp_server.py"
+      ],
+      "env": {
+        "LJX8000_CONFIG_PATH": "g:/Meu Drive/Projetos Antigravity/IC/keyence-ljx8000-mcp/config.json",
+        "LJX8000_SIM": "true",
+        "PYTHONUTF8": "1"
+      }
+    }
+  }
+}
