@@ -75,6 +75,7 @@ class LJX8000ControllerService:
         self.config = dict(config)
         self.mode = "sim" if force_sim else str(config.get("mode", "sim")).lower()
         self.scans_dir = Path(config.get("scans_dir", BASE_DIR / "scans"))
+        self.storage_mode = str(config.get("storage_mode", "pc_folder"))
         self.ftp_inbox_dir = Path(config.get("ftp_inbox_dir", BASE_DIR / "ftp_inbox"))
         self.audit_log_path = Path(config.get("audit_log_path", BASE_DIR / "logs" / "ljx_audit.jsonl"))
         self._lock = threading.Lock()
@@ -461,7 +462,22 @@ class LJX8000ControllerService:
             "received_count": len(self.ftp_receiver.received_files) if self.ftp_receiver else 0,
         }
         st["scans_dir"] = str(self.scans_dir)
+        st["storage_mode"] = self.storage_mode
         return st
+
+    def set_storage(self, storage_mode: str = "pc_folder", scans_dir: Optional[str] = None) -> Dict[str, Any]:
+        mode = "usb_controller" if str(storage_mode).strip().lower() == "usb_controller" else "pc_folder"
+        with self._lock:
+            self.storage_mode = mode
+            if mode == "pc_folder" and scans_dir:
+                p = Path(str(scans_dir).strip()).expanduser()
+                if not p.is_absolute():
+                    return {"ok": False, "error": "Informe o caminho completo da pasta no computador."}
+                p.mkdir(parents=True, exist_ok=True)
+                self.scans_dir = p
+                self.config["scans_dir"] = str(p)
+        self._audit("set_storage", {"storage_mode": self.storage_mode, "scans_dir": str(self.scans_dir)})
+        return {"ok": True, "storage_mode": self.storage_mode, "scans_dir": str(self.scans_dir)}
 
     def trigger_scan(self, action: str = "single", duration_s: float = 0.0) -> Dict[str, Any]:
         with self._lock:
@@ -713,6 +729,11 @@ def make_http_server(service: LJX8000ControllerService) -> ThreadingHTTPServer:
                 )
             elif self.path == "/session/finish":
                 res = service.finish_session()
+            elif self.path == "/storage":
+                res = service.set_storage(
+                    storage_mode=str(body.get("storage_mode", "pc_folder")),
+                    scans_dir=body.get("scans_dir"),
+                )
             elif self.path == "/raw":
                 res = service.send_raw_command(
                     command=str(body.get("command", "")),
